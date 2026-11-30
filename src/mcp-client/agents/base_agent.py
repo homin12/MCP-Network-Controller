@@ -74,7 +74,14 @@ class AgentContext:
 
 class BaseAgent(ABC):   
     FUNCTION: str = ""
-    WRITE_TOOLS = {"restconf_patch_config", "gns3_apply_config", "gns3_put_config", "restconf_delete_config"}
+    WRITE_TOOLS = {"restconf_patch_config", 
+                   "gns3_apply_config", 
+                   "gns3_put_config", 
+                   "restconf_delete_config",
+                   "cisco-restconf_configure_interface",
+                   "cisco-restconf_configure_static_route",
+                   "cisco-restconf_configure_ospf",
+                   "cisco-restconf_manage_acl",}
     DESTRUCTIVE_TOOLS = {
             "cli_rollback_checkpoint",
     }
