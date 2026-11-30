@@ -1,0 +1,14 @@
+<mat-toolbar color="primary">
+  <mat-icon>dashboard</mat-icon>
+  <span style="margin-left: 8px;">{{ title }}</span>
+  <span class="spacer"></span>
+  <nav class="nav">
+    <a mat-button routerLink="/chat" routerLinkActive="active">Чат</a>
+    <a mat-button routerLink="/history" routerLinkActive="active">История</a>
+    <app-hitl-badge></app-hitl-badge>
+  </nav>
+</mat-toolbar>
+
+<main class="app-main">
+  <router-outlet></router-outlet>
+</main>

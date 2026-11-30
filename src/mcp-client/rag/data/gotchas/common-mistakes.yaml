@@ -1,0 +1,58 @@
+category: mistakes
+platform: any
+documents:
+  - id: mistake-acl-no-permit-any
+    content: |
+      ОШИБКА: создали ACL "block attacker IP" с одним правилом deny,
+      привязали к интерфейсу — и заблокировали ВЕСЬ трафик (implicit deny).
+      
+      Правильно:
+        ip access-list extended BLOCK-X
+         10 deny ip host 10.0.0.99 any
+         20 permit ip any any
+      
+      Исключение: если это whitelist-ACL (deny по умолчанию) — permit any не нужен.
+    metadata:
+      platform: any
+      category: mistake
+      severity: critical
+      tags: [acl, implicit-deny]
+
+  - id: mistake-acl-wrong-order
+    content: |
+      ОШИБКА: правило permit для конкретного хоста ПОСЛЕ общего deny — не работает.
+      
+      НЕПРАВИЛЬНО:
+        10 deny ip any any
+        20 permit ip host 10.0.0.1 any    ! ← никогда не сработает
+      
+      Правильно:
+        10 permit ip host 10.0.0.1 any    ! специфичный permit первым
+        20 deny ip any any
+      
+      IOS использует first match wins.
+    metadata:
+      platform: any
+      category: mistake
+      severity: high
+      tags: [acl, order, first-match]
+
+  - id: mistake-ospf-no-router-id
+    content: |
+      ОШИБКА: не указали router-id в OSPF.
+      
+      Если router-id не задан, OSPF выбирает:
+      1. Highest IP среди Loopback
+      2. Highest IP среди активных physical (если нет loopback)
+      
+      При добавлении нового loopback router-id может измениться → 
+      OSPF-соседство переустанавливается (flapping).
+      
+      Всегда задавать явно:
+        router ospf 1
+         router-id 1.1.1.1
+    metadata:
+      platform: any
+      category: mistake
+      severity: medium
+      tags: [ospf, router-id, stability]

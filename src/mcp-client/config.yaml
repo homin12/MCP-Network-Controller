@@ -6,7 +6,7 @@ mcp:
 
 llm:
   provider: ollama
-  model: qwen2.5-coder:14b
+  model: qwen2.5:14b
   host: http://ollama:11434
   timeout: 120
 
@@ -16,7 +16,7 @@ rag:
   persist_directory: ./rag_data
   collection_name: network_commands
   max_documents: 5
-  min_confidence: 0.50
+  min_confidence: 0.75
 
 validation:
   enabled: true

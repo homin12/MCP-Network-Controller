@@ -1,0 +1,40 @@
+category: cli_commands
+platform: cisco-3725
+documents:
+  - id: cli-ospf-basic
+    content: |
+      Настройка OSPF на Cisco 3725.
+
+      КОМАНДЫ:
+        configure terminal
+        router ospf 1
+         router-id 1.1.1.1
+         network 10.0.0.0 0.0.0.255 area 0
+         network 192.168.1.0 0.0.0.255 area 0
+        end
+
+      КРИТИЧНО:
+        - mask = WILDCARD (0.0.0.255), НЕ subnet (255.255.255.0)
+        - router-id обязателен, иначе OSPF выберет highest IP и может flapping
+        - После `end` — проверить: show ip ospf neighbor (все должны быть FULL)
+    metadata:
+      platform: cisco-3725
+      category: cli_configure
+      feature: ospf
+      tags: [cli, ospf, wildcard-mask, ios-12.4]
+
+  - id: cli-ospf-passive
+    content: |
+      OSPF passive-interface на 3725:
+
+        configure terminal
+        router ospf 1
+         passive-interface FastEthernet0/1
+        end
+
+      Или `passive-interface default` + `no passive-interface <int>` для активного.
+    metadata:
+      platform: cisco-3725
+      category: cli_configure
+      feature: ospf_passive
+      tags: [cli, ospf, passive]

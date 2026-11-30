@@ -1,0 +1,321 @@
+<div class="detail">
+  <header class="detail__header">
+    <button mat-icon-button (click)="back()" matTooltip="Назад к списку">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <div class="title">
+      <h2>Детали сессии</h2>
+      <p class="subtitle" *ngIf="session()">
+        <code>{{ session()!.session_id }}</code>
+      </p>
+    </div>
+    <button
+      mat-stroked-button
+      (click)="refresh()"
+      [disabled]="loading()"
+    >
+      <mat-icon>refresh</mat-icon>
+      Обновить
+    </button>
+  </header>
+
+  <div class="detail__state" *ngIf="loading() && !data()">
+    <mat-progress-spinner mode="indeterminate" diameter="42"></mat-progress-spinner>
+    <span>Загрузка…</span>
+  </div>
+
+  <div class="detail__banner" *ngIf="error()">
+    <mat-icon inline>error_outline</mat-icon>
+    <span>{{ error() }}</span>
+    <button mat-button (click)="refresh()">Повторить</button>
+  </div>
+
+  <ng-container *ngIf="data() as d">
+    <mat-card appearance="outlined" class="session-card">
+      <mat-card-header>
+        <mat-card-title class="session-intent">
+          {{ d.session.intent_text }}
+        </mat-card-title>
+        <mat-card-subtitle class="session-chips">
+          <mat-chip-set>
+            <mat-chip
+              [highlighted]="true"
+              [color]="statusColor(d.session.status)"
+            >
+              {{ d.session.status }}
+            </mat-chip>
+            <mat-chip *ngIf="d.session.platform">
+              <mat-icon inline>lan</mat-icon>
+              {{ d.session.platform }}
+            </mat-chip>
+            <mat-chip *ngIf="d.session.task_type">
+              <mat-icon inline>category</mat-icon>
+              {{ d.session.task_type }}
+            </mat-chip>
+            <mat-chip *ngIf="d.session.project_id">
+              <mat-icon inline>folder</mat-icon>
+              {{ d.session.project_id }}
+            </mat-chip>
+          </mat-chip-set>
+        </mat-card-subtitle>
+      </mat-card-header>
+
+      <mat-card-content>
+        <div class="meta-grid">
+          <div class="meta">
+            <div class="meta__key">Начата</div>
+            <div class="meta__val">{{ d.session.started_at | date: 'dd MMM yyyy, HH:mm:ss' }}</div>
+          </div>
+          <div class="meta" *ngIf="d.session.finished_at">
+            <div class="meta__key">Завершена</div>
+            <div class="meta__val">{{ d.session.finished_at | date: 'dd MMM yyyy, HH:mm:ss' }}</div>
+          </div>
+          <div class="meta">
+            <div class="meta__key">Длительность</div>
+            <div class="meta__val">{{ formatDuration(d.session.duration_ms) }}</div>
+          </div>
+          <div class="meta">
+            <div class="meta__key">Инструменты</div>
+            <div class="meta__val">
+              {{ d.session.tool_call_count }} (write: {{ d.session.write_call_count }})
+            </div>
+          </div>
+          <div class="meta">
+            <div class="meta__key">Валидации</div>
+            <div class="meta__val">{{ d.session.validation_count }}</div>
+          </div>
+          <div class="meta">
+            <div class="meta__key">HITL</div>
+            <div class="meta__val">{{ d.session.hitl_count }}</div>
+          </div>
+        </div>
+
+        <div *ngIf="d.session.error_message" class="session-error">
+          <mat-icon inline>error_outline</mat-icon>
+          {{ d.session.error_message }}
+        </div>
+
+        <mat-expansion-panel *ngIf="d.session.metadata" class="meta-panel">
+          <mat-expansion-panel-header>
+            <mat-panel-title>Metadata</mat-panel-title>
+          </mat-expansion-panel-header>
+          <pre class="json">{{ prettyJson(d.session.metadata) }}</pre>
+        </mat-expansion-panel>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-tab-group dynamicHeight class="detail__tabs">
+      <mat-tab [label]="'Tool calls (' + d.tool_calls.length + ')'">
+        <div *ngIf="d.tool_calls.length === 0" class="empty">
+          Вызовов инструментов не было.
+        </div>
+
+        <mat-accordion *ngIf="d.tool_calls.length" multi class="tc-accordion">
+          <mat-expansion-panel
+            *ngFor="let tc of d.tool_calls; trackBy: trackById"
+            class="tc-panel"
+          >
+            <mat-expansion-panel-header>
+              <mat-panel-title class="tc-title">
+                <span class="tc-step">#{{ tc.step_index }}</span>
+                <code class="tc-tool">{{ tc.tool_name }}</code>
+                <span class="tc-agent">{{ tc.agent_name }}</span>
+              </mat-panel-title>
+              <mat-panel-description class="tc-description">
+                <mat-chip
+                  [highlighted]="true"
+                  [color]="toolCallSuccessColor(tc)"
+                >
+                  {{ tc.success ? 'ok' : 'fail' }}
+                </mat-chip>
+                <mat-chip *ngIf="tc.is_write" color="accent" highlighted>write</mat-chip>
+                <mat-chip *ngIf="tc.is_destructive" color="warn" highlighted>
+                  destructive
+                </mat-chip>
+                <span class="tc-duration">{{ formatDuration(tc.duration_ms) }}</span>
+              </mat-panel-description>
+            </mat-expansion-panel-header>
+
+            <div class="tc-meta">
+              <span><strong>Started:</strong> {{ tc.started_at | date: 'HH:mm:ss.SSS' }}</span>
+              <span *ngIf="tc.finished_at"><strong>Finished:</strong> {{ tc.finished_at | date: 'HH:mm:ss.SSS' }}</span>
+            </div>
+
+            <div *ngIf="tc.error_message" class="tc-error">
+              <mat-icon inline>error_outline</mat-icon>
+              {{ tc.error_message }}
+            </div>
+
+            <div class="tc-section">
+              <div class="label">arguments</div>
+              <pre class="json">{{ prettyJson(tc.arguments) }}</pre>
+            </div>
+
+            <div class="tc-section">
+              <div class="label">result</div>
+              <pre class="json">{{ prettyJson(tc.result) }}</pre>
+            </div>
+          </mat-expansion-panel>
+        </mat-accordion>
+      </mat-tab>
+
+      <mat-tab [label]="'Validations (' + d.validations.length + ')'">
+        <div *ngIf="d.validations.length === 0" class="empty">
+          Валидаций не было.
+        </div>
+
+        <div *ngFor="let v of d.validations; trackBy: trackValidation" class="validation-card">
+          <div class="validation-card__header">
+            <mat-chip
+              [highlighted]="true"
+              [color]="v.passed ? 'primary' : 'warn'"
+            >
+              {{ v.passed ? 'passed' : 'failed' }}
+            </mat-chip>
+            <mat-chip *ngIf="v.skipped" color="warn">skipped</mat-chip>
+            <code class="validation-tool">{{ v.tool_name }}</code>
+            <span class="validation-time">
+              {{ v.created_at | date: 'HH:mm:ss' }} · {{ formatDuration(v.duration_ms) }}
+            </span>
+          </div>
+
+          <div class="validation-card__counters">
+            <span class="counter" *ngIf="v.issue_count">issues: {{ v.issue_count }}</span>
+            <span class="counter counter--warn" *ngIf="v.error_count">errors: {{ v.error_count }}</span>
+            <span class="counter counter--critical" *ngIf="v.critical_count">critical: {{ v.critical_count }}</span>
+            <span class="counter" *ngIf="v.skip_reason">reason: {{ v.skip_reason }}</span>
+          </div>
+
+          <table
+            *ngIf="parseIssues(v).length"
+            mat-table
+            [dataSource]="parseIssues(v)"
+            class="issues-table"
+          >
+            <ng-container matColumnDef="severity">
+              <th mat-header-cell *matHeaderCellDef>Severity</th>
+              <td mat-cell *matCellDef="let i">
+                <mat-chip
+                  [highlighted]="true"
+                  [color]="severityColor(i.severity)"
+                >
+                  {{ i.severity }}
+                </mat-chip>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="device">
+              <th mat-header-cell *matHeaderCellDef>Устройство</th>
+              <td mat-cell *matCellDef="let i">{{ i.device || '—' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="message">
+              <th mat-header-cell *matHeaderCellDef>Сообщение</th>
+              <td mat-cell *matCellDef="let i">
+                <div>{{ i.message }}</div>
+                <div *ngIf="i.suggestion" class="issue-suggestion">
+                  <mat-icon inline>lightbulb</mat-icon>{{ i.suggestion }}
+                </div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="rule_name">
+              <th mat-header-cell *matHeaderCellDef>Правило</th>
+              <td mat-cell *matCellDef="let i">
+                <code *ngIf="i.rule_name">{{ i.rule_name }}</code>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="validationIssueColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: validationIssueColumns"></tr>
+          </table>
+
+          <p *ngIf="!parseIssues(v).length" class="muted">Замечаний нет.</p>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="'HITL (' + d.hitl_decisions.length + ')'">
+        <div *ngIf="d.hitl_decisions.length === 0" class="empty">
+          HITL-решений не было.
+        </div>
+
+        <table
+          *ngIf="d.hitl_decisions.length"
+          mat-table
+          [dataSource]="d.hitl_decisions"
+          class="hitl-table"
+        >
+          <ng-container matColumnDef="request_id">
+            <th mat-header-cell *matHeaderCellDef>Request</th>
+            <td mat-cell *matCellDef="let h">
+              <code class="small">{{ h.request_id }}</code>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="tool_name">
+            <th mat-header-cell *matHeaderCellDef>Tool</th>
+            <td mat-cell *matCellDef="let h">
+              <code class="small">{{ h.tool_name }}</code>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="priority">
+            <th mat-header-cell *matHeaderCellDef>Priority</th>
+            <td mat-cell *matCellDef="let h">
+              <mat-chip *ngIf="h.priority" [highlighted]="true">
+                {{ h.priority }}
+              </mat-chip>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Решение</th>
+            <td mat-cell *matCellDef="let h">
+              <mat-chip [highlighted]="true" [color]="statusColor(h.status)">
+                {{ h.status }}
+              </mat-chip>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="reason">
+            <th mat-header-cell *matHeaderCellDef>Причина</th>
+            <td mat-cell *matCellDef="let h">
+              <span class="reason">{{ h.reason || '—' }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="requested_at">
+            <th mat-header-cell *matHeaderCellDef>Запрошен</th>
+            <td mat-cell *matCellDef="let h">
+              {{ h.requested_at | date: 'HH:mm:ss' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="decided_at">
+            <th mat-header-cell *matHeaderCellDef>Решён</th>
+            <td mat-cell *matCellDef="let h">
+              {{ h.decided_at ? (h.decided_at | date: 'HH:mm:ss') : '—' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="wait">
+            <th mat-header-cell *matHeaderCellDef>Ожидание</th>
+            <td mat-cell *matCellDef="let h">
+              {{ formatDuration(h.wait_duration_ms) }}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="hitlColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: hitlColumns"></tr>
+        </table>
+      </mat-tab>
+
+      <mat-tab [label]="'Checkpoints (' + d.checkpoints.length + ')'">
+        <div *ngIf="d.checkpoints.length === 0" class="empty">
+          Чекпойнтов нет.
+        </div>
+
+        <div *ngFor="let cp of d.checkpoints; let i = index" class="checkpoint">
+          <div class="label">Checkpoint #{{ i + 1 }}</div>
+          <pre class="json">{{ prettyJson(cp) }}</pre>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </ng-container>
+</div>

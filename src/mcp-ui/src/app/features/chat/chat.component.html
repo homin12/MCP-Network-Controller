@@ -1,0 +1,128 @@
+<div class="chat">
+  <header class="chat__header">
+    <h2>Чат с MCP-агентом</h2>
+    <div class="chat__header-actions">
+      <button
+        mat-stroked-button
+        (click)="clear()"
+        [disabled]="busy() || messages().length === 0"
+      >
+        <mat-icon>delete_outline</mat-icon>
+        Очистить
+      </button>
+    </div>
+  </header>
+
+  <div class="chat__log">
+    <div *ngIf="messages().length === 0" class="chat__empty">
+      <mat-icon>forum</mat-icon>
+      <h3>Начните диалог с MCP-агентом</h3>
+      <p>
+        Опишите намерение на естественном языке — например:<br />
+        <em>«Покажи статус всех устройств в проекте»</em>
+      </p>
+    </div>
+
+    <ng-container *ngFor="let m of messages(); trackBy: trackById">
+      <div *ngIf="m.role === 'user'" class="bubble bubble--user">
+        <div class="bubble__meta">
+          <mat-icon inline>person</mat-icon>
+          <span>{{ m.timestamp | date: 'HH:mm:ss' }}</span>
+          <mat-chip-set *ngIf="m.platform">
+            <mat-chip>{{ m.platform }}</mat-chip>
+          </mat-chip-set>
+          <mat-chip-set *ngIf="m.projectId">
+            <mat-chip>project: {{ m.projectId }}</mat-chip>
+          </mat-chip-set>
+        </div>
+        <div class="bubble__text">{{ m.text }}</div>
+      </div>
+
+      <div *ngIf="m.role === 'assistant'" class="bubble bubble--assistant">
+        <div class="bubble__meta">
+          <mat-icon inline>smart_toy</mat-icon>
+          <span>{{ m.timestamp | date: 'HH:mm:ss' }}</span>
+        </div>
+
+        <div *ngIf="m.pending" class="pending">
+          <mat-progress-spinner
+            mode="indeterminate"
+            diameter="24"
+          ></mat-progress-spinner>
+          <span>Агент обрабатывает запрос…</span>
+        </div>
+
+        <div *ngIf="!m.pending && m.error" class="error">
+          <mat-icon inline>error_outline</mat-icon>
+          <span>{{ m.error }}</span>
+        </div>
+
+        <app-intent-result
+          *ngIf="!m.pending && m.response"
+          [result]="m.response"
+        ></app-intent-result>
+      </div>
+    </ng-container>
+
+    <div #scrollAnchor class="chat__anchor"></div>
+  </div>
+
+<div class="chat__composer">
+  <div class="chat__composer-options">
+    <mat-form-field appearance="outline" class="platform-field">
+      <mat-label>Платформа</mat-label>
+      <mat-select
+        [ngModel]="draft().platform"
+        (ngModelChange)="updatePlatform($event)"
+        [disabled]="busy()"
+      >
+        <mat-option *ngFor="let p of platforms" [value]="p.value">
+          {{ p.label }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="project-field">
+      <mat-label>project_id (опционально)</mat-label>
+      <input
+        matInput
+        [ngModel]="draft().projectId"
+        (ngModelChange)="updateProjectId($event)"
+        [disabled]="busy()"
+        placeholder="ID проекта"
+      />
+    </mat-form-field>
+  </div>
+
+  <div class="chat__composer-input">
+    <mat-form-field
+      appearance="outline"
+      class="input-field"
+      cdkTextareaAutosize
+      cdkAutosizeMinRows="1"
+      cdkAutosizeMaxRows="6"
+    >
+      <mat-label>Введите намерение</mat-label>
+      <textarea
+        matInput
+        [ngModel]="draft().text"
+        (ngModelChange)="updateText($event)"
+        [disabled]="busy()"
+        (keydown)="onKeydown($event)"
+        placeholder="Например: покажи статус всех устройств в проекте"
+      ></textarea>
+      <mat-hint>Enter — отправить, Shift+Enter — новая строка</mat-hint>
+    </mat-form-field>
+
+    <button
+      mat-flat-button
+      color="primary"
+      class="send-btn"
+      [disabled]="!canSend()"
+      (click)="send()"
+    >
+      <mat-icon>send</mat-icon>
+      Отправить
+    </button>
+  </div>
+</div>

@@ -1,0 +1,166 @@
+<div class="intent-result">
+  <div class="intent-result__header">
+    <mat-chip-set>
+      <mat-chip
+        [highlighted]="true"
+        [color]="statusColor(result.status)"
+      >
+        <mat-icon inline>
+          {{ result.status === 'success' ? 'check_circle' : 'error' }}
+        </mat-icon>
+        {{ result.status }}
+      </mat-chip>
+
+      <mat-chip *ngIf="result.task_type">
+        <mat-icon inline>category</mat-icon>
+        {{ result.task_type }}
+      </mat-chip>
+
+      <mat-chip *ngIf="result.platform">
+        <mat-icon inline>lan</mat-icon>
+        {{ result.platform }}
+      </mat-chip>
+
+      <mat-chip *ngIf="result.is_informational">
+        <mat-icon inline>info</mat-icon>
+        informational
+      </mat-chip>
+    </mat-chip-set>
+
+    <span class="intent-result__project">
+      project: {{ result.project_id }}
+    </span>
+  </div>
+
+  <div *ngIf="summaryText" class="intent-result__summary">
+    {{ summaryText }}
+  </div>
+
+  <div *ngIf="messageText" class="intent-result__message">
+    <mat-icon inline>chat</mat-icon>
+    <span>{{ messageText }}</span>
+  </div>
+
+  <div *ngIf="result.error" class="intent-result__error">
+    <mat-icon inline>error_outline</mat-icon>
+    <span>{{ result.error }}</span>
+  </div>
+
+  <div *ngIf="result.error" class="intent-result__error">
+    <mat-icon inline>error_outline</mat-icon>
+    <span>{{ result.error }}</span>
+  </div>
+
+  <section *ngIf="result.devices?.length" class="intent-result__section">
+    <h4>
+      <mat-icon inline>devices</mat-icon>
+      Устройства ({{ result.devices!.length }})
+    </h4>
+    <table mat-table [dataSource]="result.devices!" class="mat-elevation-z1">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Имя</th>
+        <td mat-cell *matCellDef="let d">{{ d.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="type">
+        <th mat-header-cell *matHeaderCellDef>Тип</th>
+        <td mat-cell *matCellDef="let d">{{ d.type }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Статус</th>
+        <td mat-cell *matCellDef="let d">
+          <mat-chip
+            [highlighted]="true"
+            [color]="d.status === 'started' ? 'primary' : 'warn'"
+          >
+            {{ d.status }}
+          </mat-chip>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="console">
+        <th mat-header-cell *matHeaderCellDef>Console</th>
+        <td mat-cell *matCellDef="let d">{{ d.console ?? '—' }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="deviceColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: deviceColumns"></tr>
+    </table>
+  </section>
+
+  <section *ngIf="result.commands?.length" class="intent-result__section">
+    <h4>
+      <mat-icon inline>terminal</mat-icon>
+      Сгенерированные команды ({{ result.commands!.length }})
+    </h4>
+    <table mat-table [dataSource]="result.commands!" class="mat-elevation-z1">
+      <ng-container matColumnDef="device">
+        <th mat-header-cell *matHeaderCellDef>Устройство</th>
+        <td mat-cell *matCellDef="let c">{{ c.device }}</td>
+      </ng-container>
+      <ng-container matColumnDef="cli">
+        <th mat-header-cell *matHeaderCellDef>CLI</th>
+        <td mat-cell *matCellDef="let c"><code>{{ c.cli }}</code></td>
+      </ng-container>
+      <ng-container matColumnDef="tool">
+        <th mat-header-cell *matHeaderCellDef>Tool</th>
+        <td mat-cell *matCellDef="let c">{{ c.tool ?? '—' }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="commandColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: commandColumns"></tr>
+    </table>
+  </section>
+
+  <mat-expansion-panel *ngIf="result.react_trace?.length" class="intent-result__panel">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        <mat-icon inline>psychology</mat-icon>
+        ReAct trace ({{ result.react_trace!.length }} шагов)
+      </mat-panel-title>
+    </mat-expansion-panel-header>
+
+    <div
+      class="react-step"
+      *ngFor="let step of result.react_trace!; let i = index"
+    >
+      <div class="react-step__title">{{ stepTitle(step, i) }}</div>
+
+      <div *ngIf="step.arguments" class="react-step__block">
+        <div class="react-step__label">arguments</div>
+        <pre>{{ asJson(step.arguments) }}</pre>
+      </div>
+
+      <div *ngIf="step.result !== undefined && step.result !== null" class="react-step__block">
+        <div class="react-step__label">result</div>
+        <pre>{{ asJson(step.result) }}</pre>
+      </div>
+    </div>
+  </mat-expansion-panel>
+
+  <mat-expansion-panel *ngIf="result.apply_result" class="intent-result__panel">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        <mat-icon inline>checklist</mat-icon>
+        Apply result
+      </mat-panel-title>
+    </mat-expansion-panel-header>
+    <pre>{{ asJson(result.apply_result) }}</pre>
+  </mat-expansion-panel>
+
+  <mat-expansion-panel *ngIf="result.result" class="intent-result__panel">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        <mat-icon inline>data_object</mat-icon>
+        Result
+      </mat-panel-title>
+    </mat-expansion-panel-header>
+    <pre>{{ asJson(result.result) }}</pre>
+  </mat-expansion-panel>
+
+  <mat-expansion-panel *ngIf="result.inventory" class="intent-result__panel">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        <mat-icon inline>inventory_2</mat-icon>
+        Inventory
+      </mat-panel-title>
+    </mat-expansion-panel-header>
+    <pre>{{ asJson(result.inventory) }}</pre>
+  </mat-expansion-panel>
+</div>

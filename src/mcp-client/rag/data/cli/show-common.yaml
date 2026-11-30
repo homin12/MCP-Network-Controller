@@ -1,0 +1,21 @@
+category: cli_show
+platform: cisco-3725
+documents:
+  - id: show-ip-interface-brief
+    content: |
+      `show ip interface brief` — сводка по всем интерфейсам.
+    metadata:
+      platform: cisco-3725
+      category: cli_show
+      command: "show ip interface brief"
+      tags: [show, interface, cli]
+
+  - id: show-ip-ospf-neighbor
+    content: |
+      `show ip ospf neighbor` — состояние OSPF-соседства.
+      Ожидаемо: все соседи в FULL. Если INIT/EXSTART — смотреть MTU, area, auth.
+    metadata:
+      platform: cisco-3725
+      category: cli_show
+      command: "show ip ospf neighbor"
+      tags: [show, ospf, verify]

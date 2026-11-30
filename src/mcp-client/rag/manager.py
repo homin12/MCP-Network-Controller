@@ -87,17 +87,17 @@ class RAGManager:
             
         return self.retriever.retrieve(query, filter_metadata if filter_metadata else None)
     
-    def get_context_for_command_generation(self, intent: str, devices: List[str]) -> RAGContext:
+    def get_context_for_command_generation(self, intent: str, devices: List[str], platform: Optional[str] = None,) -> RAGContext:
         """
         Возвращает контекст синтаксиса команд.
         """
-        return self.retriever.retrieve_for_command_generation(intent, devices)
+        return self.retriever.retrieve_for_command_generation(intent, devices, platform)
     
-    def get_context_for_analysis(self, intent: str) -> RAGContext:
+    def get_context_for_analysis(self, intent: str, platform: Optional[str] = None) -> RAGContext:
         """
         Возвращает теоретический контекст.
         """
-        return self.retriever.retrieve_for_analysis(intent)
+        return self.retriever.retrieve_for_analysis(intent, platform)
     
     def add_document(self, content: str, metadata: Dict[str, Any] = None):
         """

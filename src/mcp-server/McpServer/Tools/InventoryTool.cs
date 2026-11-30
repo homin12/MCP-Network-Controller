@@ -1,28 +1,32 @@
 ﻿using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using McpServer.Models;
 using McpServer.Services;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using static Org.BouncyCastle.Crypto.Engines.SM2Engine;
 
 [McpServerToolType]
 public class InventoryTool
 {
     private readonly IGns3Client _gns3Client;
+    private readonly DeviceRegistry _registry;
     private readonly ILogger<InventoryTool> _logger;
 
-    public InventoryTool(IGns3Client gns3Client, ILogger<InventoryTool> logger)
+    public InventoryTool(IGns3Client gns3Client, DeviceRegistry registry, ILogger<InventoryTool> logger)
     {
         _gns3Client = gns3Client;
+        _registry = registry;
         _logger = logger;
     }
 
-    [McpServerTool(Name = "get_inventory")]
+    [McpServerTool(Name = "gns3_get_inventory")]
     [Description("Возвращает список всех устройств в проекте GNS3 с их статусом и параметрами.")]
     public async Task<CallToolResult> GetInventoryAsync(
-        [Description("ID проекта в GNS3 (например, 7d978888-d3c6-4e27-81ff-483304c84bc3)")]
+        [Description("ID проекта в GNS3")]
         string projectId)
     {
         _logger.LogInformation("Exec get_inventory for project {ProjectId}", projectId);
@@ -30,6 +34,28 @@ public class InventoryTool
         try
         {
             var nodes = await _gns3Client.GetProjectNodesAsync(projectId);
+
+            var cards = nodes
+            .Where(n => !string.IsNullOrWhiteSpace(n.Name))
+            .Select(n => new DeviceCard
+            {
+                Name = n.Name,
+                Platform = "gns3",
+                DiscoveredAt = DateTime.UtcNow,
+                Health = n.Status == "started"
+                    ? DeviceHealth.Online
+                    : DeviceHealth.Offline,
+                ContainerId = n.NodeId,
+                Capabilities = new DeviceCapabilities
+                {
+                    Gns3Cli = true,
+                    Restconf = false,
+                    Ssh = false,
+                },
+            })
+            .ToList();
+
+            _registry.ReplaceByPlatform("gns3", cards);
 
             var inventory = new
             {

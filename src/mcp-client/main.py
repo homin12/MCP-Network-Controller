@@ -2,27 +2,29 @@ import os
 import yaml
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Response
-
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from typing import Optional
-
+from history import HistoryRepository
 from models import IntentRequest, IntentResult
 from agent import NetworkAgent
-from pydantic import BaseModel
-from hitl.models import ApprovalStatus
 from observability.middleware import ObservabilityMiddleware
 from observability.tracing import tracing
 from observability.metrics import metrics
 from observability.logging import logger as structured_logger
+from uuid import UUID
+from history import get_history_repository
+from schemas import (
+    ApproveRequest,
+    RejectRequest,
+    ToolsListResponse,
+    PendingApprovalsResponse,
+    HitlActionResponse,
+    ApprovalStatusResponse,
+    SessionListResponse,
+    SessionDetailsResponse,
+)
 
-class ApproveRequest(BaseModel):
-    request_id: str
-    reason: Optional[str] = None
-
-class RejectRequest(BaseModel):
-    request_id: str
-    reason: str
 
 # Загрузка конфигурации.
 def load_config():
@@ -62,7 +64,15 @@ async def lifespan(fastapi_app: FastAPI):
             metrics.update_rag_collection_size(info.get('count', 0))
         
         metrics.update_mcp_servers(1 if agent.mcp_client else 0)
-        logger.info("Agent connected to C# MCP server and ready")
+
+        dsn = os.getenv("POSTGRES_DSN",
+                    "postgresql://mcp:mcp@postgres:5432/mcp_history")
+        repo = HistoryRepository(dsn=dsn)
+        await repo.connect()
+
+        logger.info("App is ready")
+
+        logger.info("Agent connected to MCP server and ready")
     except Exception as e:
         logger.error(f"Critical error while init: {e}")
         raise SystemExit("Сбой запуска сервиса из-за ошибки инициализации агента")
@@ -70,6 +80,10 @@ async def lifespan(fastapi_app: FastAPI):
     yield
 
     logger.info("Stopping FastAPI app. Release resources...")
+    from history import get_history_repository
+    repo = get_history_repository()
+    if repo:
+        await repo.close()
     await agent.close()
     logger.info("All MCP sessions and sockets are closed")
 
@@ -135,7 +149,8 @@ async def process_intent(request: IntentRequest):
     try:
         result = await agent.process_intent(
             intent_text=request.text,
-            project_id=request.project_id
+            project_id=request.project_id,
+            platform=request.platform,
         )
         
         if result.get("status") == "error":
@@ -152,7 +167,7 @@ async def process_intent(request: IntentRequest):
         raise HTTPException(status_code=500, detail=f"Внутренняя ошибка ИИ агента: {str(e)}")
 
 
-@app.get("/tools")
+@app.get("/tools", response_model=ToolsListResponse)
 async def list_tools():
     """Возвращает список доступных MCP инструментов"""
     if not agent.mcp_client:
@@ -170,7 +185,7 @@ async def list_tools():
     }
 
 
-@app.get("/hitl/pending")
+@app.get("/hitl/pending", response_model=PendingApprovalsResponse)
 async def get_pending_approvals():
     """Возвращает список сценариев, ожидающих ручного подтверждения"""
     if not agent.hitl_enabled:
@@ -186,7 +201,7 @@ async def get_pending_approvals():
     }
 
 
-@app.post("/hitl/approve")
+@app.post("/hitl/approve", response_model=HitlActionResponse)
 async def approve_request(request: ApproveRequest):
     """Утверждает сценарий и запускает деплой"""
     if not agent.hitl_enabled:
@@ -208,7 +223,7 @@ async def approve_request(request: ApproveRequest):
     }
 
 
-@app.post("/hitl/reject")
+@app.post("/hitl/reject", response_model=HitlActionResponse)
 async def reject_request(request: RejectRequest):
     """Отклоняет ИИ изменения, блокируя их применение"""
     if not agent.hitl_enabled:
@@ -230,7 +245,7 @@ async def reject_request(request: RejectRequest):
     }
 
 
-@app.get("/hitl/status/{request_id}")
+@app.get("/hitl/status/{request_id}", response_model=ApprovalStatusResponse)
 async def get_approval_status(request_id: str):
     """Возвращает статус и метаданные сессии утверждения по её ID"""
     if not agent.hitl_enabled:
@@ -249,6 +264,32 @@ async def get_approval_status(request_id: str):
         "status": status_value,
         "request": request.model_dump() if request else None
     }
+
+@app.get("/history/sessions", response_model=SessionListResponse, response_model_exclude_none=True)
+async def list_sessions(
+    platform: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+):
+    repo = get_history_repository()
+    if not repo:
+        return {"sessions": [], "note": "history disabled"}
+    sessions = await repo.list_sessions(
+        platform=platform, status=status, limit=limit, offset=offset,
+    )
+    return {"sessions": sessions, "count": len(sessions)}
+
+
+@app.get("/history/sessions/{session_id}", response_model=SessionDetailsResponse)
+async def get_session_details(session_id: UUID):
+    repo = get_history_repository()
+    if not repo:
+        raise HTTPException(503, "history disabled")
+    details = await repo.get_session_details(session_id)
+    if not details:
+        raise HTTPException(404, "session not found")
+    return details
 
 
 if __name__ == "__main__":

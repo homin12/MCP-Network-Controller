@@ -1,0 +1,27 @@
+category: troubleshooting
+platform: any
+documents:
+  - id: procedure-ospf-neighbor-stuck
+    content: |
+      OSPF-соседство не переходит в FULL.
+
+      ШАГ 1. Собрать состояние OSPF-маршрутов.
+
+      ШАГ 2. Диагностика по состоянию:
+        - DOWN → ping соседа (cli_ping_from_device), проверить ACL
+        - INIT → area mismatch, authentication mismatch
+        - 2WAY → норма для non-DR/BDR при broadcast
+        - EXSTART → MTU mismatch (проверить `show interface` на обоих концах)
+        - EXCHANGE → LSA retransmission issue
+
+      ШАГ 3. Типовые причины:
+        - MTU mismatch → исправить `ip mtu` на одной стороне
+        - Area mismatch → проверить `show ip ospf interface`
+        - ACL блокирует multicast 224.0.0.5 / 224.0.0.6
+
+      ШАГ 4. Проверка после фикса — маршруты OSPF появились FULL
+    metadata:
+      platform: any
+      category: procedure
+      feature: ospf_troubleshoot
+      tags: [ospf, troubleshooting, cross-platform]

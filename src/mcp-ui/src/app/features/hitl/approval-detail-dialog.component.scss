@@ -1,0 +1,239 @@
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.loading-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #666;
+  font-size: 13px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+
+  &--error {
+    background: #ffebee;
+    color: #b71c1c;
+  }
+
+  button {
+    margin-left: auto;
+  }
+}
+
+.status-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  .request-id {
+    font-size: 11px;
+    color: #888;
+
+    code {
+      font-family: 'Roboto Mono', monospace;
+      background: #f5f5f5;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+  }
+}
+
+.block {
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #888;
+    margin-bottom: 6px;
+
+    .duration {
+      text-transform: none;
+      letter-spacing: 0;
+      color: #aaa;
+      font-size: 11px;
+    }
+  }
+
+  h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  table {
+    width: 100%;
+  }
+
+  code {
+    font-family: 'Roboto Mono', monospace;
+    background: #f5f5f5;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+}
+
+.status-icon {
+  &--ok {
+    color: #2e7d32;
+  }
+  &--bad {
+    color: #c62828;
+  }
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+
+  &__row {
+    display: flex;
+    gap: 12px;
+  }
+
+  &__key {
+    min-width: 90px;
+    color: #888;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  &__val {
+    color: #333;
+  }
+
+  &__by {
+    color: #888;
+  }
+}
+
+.summary-chips {
+  margin-bottom: 8px;
+}
+
+.issues {
+  .issue-message {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .issue-suggestion {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    margin-top: 4px;
+    color: #666;
+    font-size: 12px;
+    font-style: italic;
+
+    mat-icon {
+      font-size: 14px;
+      width: 14px;
+      height: 14px;
+      margin-top: 1px;
+    }
+  }
+}
+
+.command {
+  margin-bottom: 12px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  &__index {
+    font-size: 11px;
+    color: #aaa;
+    font-family: 'Roboto Mono', monospace;
+  }
+
+  &__tool {
+    background: #e3f2fd;
+    color: #1565c0;
+  }
+}
+
+.metadata {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+
+  &__row {
+    display: flex;
+    gap: 12px;
+    padding: 4px 8px;
+    background: #fafafa;
+    border-radius: 4px;
+  }
+
+  &__key {
+    min-width: 160px;
+    color: #666;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+  }
+
+  &__val {
+    word-break: break-word;
+  }
+}
+
+.text {
+  margin: 0;
+  padding: 8px 12px;
+  background: #f5f5f5;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.json {
+  margin: 0;
+  padding: 12px;
+  background: #f5f5f5;
+  border-radius: 6px;
+  font-family: 'Roboto Mono', monospace;
+  font-size: 12px;
+  overflow: auto;
+  max-height: 400px;
+}
+
+.muted {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+  font-style: italic;
+}

@@ -1,0 +1,55 @@
+category: device_catalog
+platform: cisco-csr1000v
+documents:
+  - id: csr1000v-overview
+    content: |
+      Cisco CSR1000V — виртуальный маршрутизатор на Cisco IOS XE Fuji 16.9.7.
+      Поддерживает современный стек:
+      IOS XE, YANG-модели, RESTCONF (порт 443), NETCONF (порт 830), IPv6.
+      Управление: SSH v2, RESTCONF, NETCONF. CLI-синтаксис IOS XE.
+    metadata:
+      platform: cisco-csr1000v
+      os_version: "IOS XE Fuji 16.9.7"
+      category: device_catalog
+      tags: [overview, ios-xe, virtual]
+
+  - id: csr1000v-interfaces
+    content: |
+      Интерфейсы CSR1000V именуются БЕЗ слэша, с одиночным номером:
+        - GigabitEthernet1 (обычно management, IP для управления)
+        - GigabitEthernet2, GigabitEthernet3, ... (data plane)
+        - Loopback0, Loopback1, ... (логические)
+        - Tunnel0, ... (GRE/IPsec)
+      НЕ существует FastEthernet на CSR1000V — только GigabitEthernet.
+    metadata:
+      platform: cisco-csr1000v
+      category: interfaces
+      tags: [gigabitethernet, naming, management]
+
+  - id: csr1000v-restconf
+    content: |
+      RESTCONF на CSR1000V 16.9.7 включён по умолчанию на порту 443 (HTTPS).
+      Базовый URL: https://<mgmt-ip>/restconf
+      Аутентификация: Basic Auth (username:password).
+      Endpoint: /restconf/data/<yang-path> для чтения и записи.
+      Пример: GET /restconf/data/ietf-interfaces:interfaces
+      Модели: ietf-interfaces, ietf-ip, ietf-routing, Cisco-IOS-XE-native,
+              Cisco-IOS-XE-ospf, Cisco-IOS-XE-acl, Cisco-IOS-XE-cdp-oper.
+    metadata:
+      platform: cisco-csr1000v
+      category: restconf
+      tags: [restconf, api, yang]
+
+  - id: csr1000v-features
+    content: |
+      Поддерживаемые протоколы на CSR1000V 16.9.7:
+        - Маршрутизация: OSPF, OSPFv3, BGP, EIGRP, IS-IS, RIP, статические
+        - VPN: MPLS L3VPN, DMVPN, IPsec, GRE, VXLAN
+        - QoS: policy-map, class-map, shaping, policing, priority
+        - Security: ACL, Zone-Based Firewall, IPsec, AAA
+        - Observability: NetFlow, SNMP, syslog, NETCONF/RESTCONF
+      BGP доступен в образе UNIVERSALK9 (все CSR1000V имеют его).
+    metadata:
+      platform: cisco-csr1000v
+      category: features
+      tags: [features, protocols, capabilities]

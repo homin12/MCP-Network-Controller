@@ -1,0 +1,49 @@
+category: interface_commands
+platform: any
+documents:
+  - id: configure-loopback
+    content: |
+      Создание Loopback-интерфейса:
+        configure terminal
+        interface Loopback<N>
+         ip address <IP> <MASK>
+         description <описание>
+         no shutdown
+        end
+      Loopback НЕ требует `no shutdown` — активен сразу после `ip address`.
+      Маска для host-адреса: 255.255.255.255 (/32).
+    metadata:
+      platform: any
+      category: configure
+      feature: loopback
+      tags: [loopback, interface, universal]
+      example: "interface Loopback2\n ip address 2.2.2.2 255.255.255.255"
+
+  - id: configure-physical-interface
+    content: |
+      Настройка физического интерфейса:
+        configure terminal
+        interface <TYPE><NUMBER>
+         description <описание>
+         ip address <IP> <MASK>
+         no shutdown
+        end
+    metadata:
+      platform: any
+      category: configure
+      feature: physical_interface
+      tags: [interface, naming, critical-gotcha]
+
+  - id: verify-interface-status
+    content: |
+      Проверка статуса интерфейса:
+        show ip interface brief <interface>       # краткая сводка
+        show interfaces <interface>               # детально: speed, duplex, errors
+        show interfaces <interface> counters errors  # только счётчики ошибок
+      Ключевые поля: status (admin), protocol (line protocol), input/output errors,
+      CRC, giants, runts, drops, resets.
+    metadata:
+      platform: any
+      category: verify
+      feature: interface_status
+      tags: [verify, interface, diagnostics]

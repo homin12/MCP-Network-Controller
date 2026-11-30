@@ -4,6 +4,13 @@ from loguru import logger
 from .vector_store import VectorStore
 from models import RAGContext, Document
 
+GENERATION_CATEGORIES = [
+    "tool_selection", "tool_usage",
+    "yang_snippet",
+    "cli_configure", "cli_show",
+    "gotcha", "best_practice",
+]
+
 
 class RAGRetriever:
     """
@@ -80,21 +87,31 @@ class RAGRetriever:
         
         return "\n\n".join(context_parts)
     
-    def retrieve_for_command_generation(self, intent: str, devices: List[str]) -> RAGContext:
-        """
-        Поиск для генерации CLI команд.
-        """
-        enhanced_query = f"{intent}. Устройства: {', '.join(devices)}. Требуются команды Cisco IOS."
-        
-        filter_metadata = {
-            "$or": [
-                {"category": "show"},
-                {"category": "configure"}
-            ]
+
+    def retrieve_for_command_generation(self, intent, devices, platform=None):
+        platform_filter = self._build_platform_filter(platform)
+
+        filter_meta = {"category": {"$in": GENERATION_CATEGORIES}}
+        if platform_filter:
+            filter_meta = {"$and": [filter_meta, platform_filter]}
+
+        enhanced_query = f"{intent}. Devices: {', '.join(devices) if devices else 'unknown'}"
+        return self.retrieve(enhanced_query, filter_meta)
+
+
+    def _build_platform_filter(self, platform):
+        if not platform:
+            return None
+        mapping = {
+            "cisco-restconf": "cisco-csr1000v",
+            "gns3": "cisco-3725",
         }
-        
-        return self.retrieve(enhanced_query, filter_metadata)
-    
+        family = mapping.get(platform.lower())
+        if not family:
+            return None
+        return {"platform": {"$in": [family, "any"]}}
+
+
     def retrieve_for_analysis(self, intent: str) -> RAGContext:
         """
         Поиск для анализа намерений.

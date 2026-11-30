@@ -1,0 +1,56 @@
+category: device_catalog
+platform: cisco-3725
+documents:
+  - id: c3725-overview
+    content: |
+      Cisco 3725 — модульный маршрутизатор на Cisco IOS 12.4.
+      Более старый CLI, ограниченный набор функций по сравнению с IOS XE. 
+      Управление через CLI/SSH/Telnet.
+    metadata:
+      platform: cisco-3725
+      os_version: "IOS 12.4"
+      category: device_catalog
+      tags: [overview, ios, legacy, gns3]
+
+  - id: c3725-interfaces
+    content: |
+      Интерфейсы Cisco 3725 именуются С СЛЭШЕМ между типом и номером:
+        - FastEthernet0/0, FastEthernet0/1
+        - Serial0/0, Serial0/1, ... (с WIC-модулями)
+        - Loopback0, Loopback1, ... (логические)
+        - Vlan1 (если есть switch-модуль)
+      НЕ существует GigabitEthernet на 3725 — только FastEthernet.
+    metadata:
+      platform: cisco-3725
+      category: interfaces
+      tags: [fastethernet, naming, 100mbps]
+
+  - id: c3725-features
+    content: |
+      Поддерживаемые протоколы на Cisco 3725 зависят от установленного образа:
+        - Базовый (IP Base): OSPF, EIGRP, RIP, статические маршруты
+        - Advanced IP Services: добавляет BGP, MPLS, IPv6
+        - Advanced Enterprise: добавляет все остальное
+      В GNS3 часто используется образ без BGP → `router bgp` вернёт
+      "% Protocol not in this image". НЕ пытайтесь настроить BGP на 3725,
+      если образ не поддерживает — проверьте `show version` для определения image.
+      QoS и ACL поддерживаются во всех образах.
+    metadata:
+      platform: cisco-3725
+      category: features
+      tags: [features, protocols, image, bgp-not-supported]
+
+  - id: c3725-limitations
+    content: |
+      Критичные ограничения Cisco 3725 (важно для выбора команд):
+        - FastEthernet максимум 100 Mbps
+        - Нет YANG/NETCONF/RESTCONF — только CLI
+        - BGP только в Advanced IP Services образе (часто отсутствует)
+        - Нет VXLAN, нет EVPN, ограниченный MPLS
+        - IPv6 требует Advanced IP Services
+        - Нет Zone-Based Firewall (только classic ACL)
+      При генерации команд для 3725 используйте ТОЛЬКО базовый IOS 12.4 синтаксис.
+    metadata:
+      platform: cisco-3725
+      category: limitations
+      tags: [limitations, legacy]

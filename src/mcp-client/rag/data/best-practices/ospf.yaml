@@ -1,0 +1,18 @@
+category: best_practice
+platform: any
+documents:
+  - id: bp-ospf-general
+    content: |
+      Best practices OSPF:
+      
+      1. Всегда явный router-id (уникальный IPv4, обычно loopback)
+      2. Все не-OSPF интерфейсы — passive (через tool или YANG или CLI)
+      3. Area 0 — backbone
+      4. log-adjacency-changes включён
+      5. auto-cost reference-bandwidth > скорости интерфейсов
+      6. Проверка после изменения: все соседи FULL + RIB содержит ожидаемые маршруты
+    metadata:
+      platform: any
+      category: best_practice
+      feature: ospf
+      tags: [ospf, best-practice]

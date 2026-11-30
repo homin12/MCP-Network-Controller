@@ -26,7 +26,7 @@ class MetricsCollector:
         # Статистика применения конфигураций.
         self.commands_applied_total = Counter(
             'agent_commands_applied_total',
-            'Total number of CLI commands dispatched to devices via C# MCP',
+            'Total number of CLI commands dispatched to devices via MCP',
             ['device', 'success']
         )
         
@@ -103,7 +103,53 @@ class MetricsCollector:
         # Количество живых каналов к MCP серверам управления конфигурациями.
         self.connected_mcp_servers = Gauge(
             'agent_connected_mcp_servers',
-            'Number of active transport links to C# MCP servers'
+            'Number of active transport links to MCP servers'
+        )
+
+        self.llm_calls_total = Counter(
+            'agent_llm_calls_total', 'LLM calls',
+            ['agent', 'purpose', 'model', 'json_valid'],
+        )
+        self.llm_inference_duration = Histogram(
+            'agent_llm_inference_duration_seconds', 'LLM inference latency',
+            ['agent', 'purpose'],
+            buckets=[0.5, 1, 2, 5, 10, 20, 30, 60],
+        )
+        self.llm_tokens_total = Counter(
+            'agent_llm_tokens_total', 'LLM tokens',
+            ['agent', 'kind'],   # kind=prompt|completion
+        )
+        self.llm_tool_call_hallucinations = Counter(
+            'agent_llm_tool_hallucinations_total', 'Hallucinated tool calls',
+            ['agent', 'tool_name'],
+        )
+
+        # ReAct
+        self.react_terminations = Counter(
+            'agent_react_terminations_total', 'ReAct termination reasons',
+            ['agent', 'reason'],
+        )
+        self.react_steps = Histogram(
+            'agent_react_steps', 'ReAct step count per session',
+            ['agent', 'function'],
+            buckets=[1, 2, 3, 4, 5, 6, 8, 10, 15],
+        )
+
+        # Validation outcomes
+        self.validation_outcomes = Counter(
+            'agent_validation_outcomes_total', 'Validation TP/FP/TN/FN',
+            ['tool_name', 'outcome'],
+        )
+
+        # Sessions
+        self.sessions_total = Counter(
+            'agent_sessions_total', 'Sessions',
+            ['platform', 'status', 'termination_reason'],
+        )
+        self.session_duration = Histogram(
+            'agent_session_duration_seconds', 'End-to-end session duration',
+            ['platform', 'task_type'],
+            buckets=[1, 5, 10, 30, 60, 120, 300, 600],
         )
         
         # Мета-информация.

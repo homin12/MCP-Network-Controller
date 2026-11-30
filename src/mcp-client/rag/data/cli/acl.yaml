@@ -1,0 +1,55 @@
+category: acl
+platform: any
+documents:
+  - id: configure-extended-acl
+    content: |
+      Создание extended ACL (номерной или именованный):
+        configure terminal
+        ip access-list extended <NAME>
+         <SEQ> permit tcp <SRC> <SRC-WILDCARD> <DST> <DST-WILDCARD> eq <PORT>
+         <SEQ> deny   ip  <SRC> <SRC-WILDCARD> <DST> <DST-WILDCARD>
+         <SEQ> permit ip any any
+        end
+      КРИТИЧНО:
+        - Порядок правил — first match wins
+        - Специфичные permit перед общими deny
+        - `permit ip any any` в конце — иначе implicit deny заблокирует всё
+        - `<SRC-WILDCARD>` — wildcard-маска (0.0.0.255), НЕ subnet mask
+    metadata:
+      platform: any
+      category: configure
+      feature: acl
+      tags: [acl, extended, firewall, wildcard-mask]
+      example: |
+        ip access-list extended BLOCK-10.0.0.99
+         10 deny ip host 10.0.0.99 any
+         20 permit ip any any
+
+  - id: apply-acl-to-interface
+    content: |
+      Применение ACL к интерфейсу:
+        configure terminal
+        interface <INTERFACE>
+         ip access-group <NAME> in       ! на входящий трафик
+         ip access-group <NAME> out      ! на исходящий
+        end
+      Для снятия ACL: `no ip access-group <NAME> in` на интерфейсе.
+    metadata:
+      platform: any
+      category: configure
+      feature: acl_apply
+      tags: [acl, interface, safety]
+
+  - id: verify-acl
+    content: |
+      Проверка ACL:
+        show ip access-lists                    ! все ACL + hit counters
+        show ip access-lists <NAME>             ! конкретный ACL
+        show ip interface <INTERFACE> | include access group  ! что привязано
+      Hit counters показывают, какие правила реально срабатывают.
+      Правило с 0 hits — кандидат на удаление (мёртвое правило).
+    metadata:
+      platform: any
+      category: verify
+      feature: acl
+      tags: [acl, verify, hit-counters]

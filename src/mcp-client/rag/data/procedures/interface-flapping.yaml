@@ -1,0 +1,35 @@
+category: troubleshooting
+platform: any
+documents:
+  - id: procedure-interface-flapping
+    content: |
+      Диагностика flapping интерфейса (link up/down repeatedly):
+      
+      1. Собрать историю:
+      
+      2. Признаки:
+         - "%LINK-3-UPDOWN ... changed state to down" повторяется (X раз за N минут)
+         - %LINEPROTO-5-UPDOWN также повторяется
+         - Счётчик "resets" на интерфейсе растёт
+         - "Last clearing of 'show interface' counters never" — но resets есть
+      
+      3. Причины:
+         - Физика: плохой кабель, SFP/GBIC, грязный коннектор
+         - Дуплекс mismatch (ошибки late collision, FCS)
+         - Keepalive конфликт с upstream
+         - Кабель не той категории
+      
+      4. Проверка физики:
+         - CRC errors > 0 → кабель/SFP
+         - Giants > 0 → MTU mismatch
+         - Runts > 0 → дуплекс
+      
+      5. Мероприятия:
+         - Зафиксировать speed/duplex явно (не auto)
+         - Заменить кабель/SFP
+         - Проверить far-end
+    metadata:
+      platform: any
+      category: procedure
+      feature: interface_flapping
+      tags: [flapping, diagnostics, physical]

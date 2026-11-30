@@ -1,0 +1,142 @@
+<div class="hitl">
+  <header class="hitl__header">
+    <div class="title">
+      <h2>Human-in-the-Loop</h2>
+      <p class="subtitle">
+        Сценарии, ожидающие ручного подтверждения перед деплоем
+      </p>
+    </div>
+
+    <div class="controls">
+      <mat-slide-toggle
+        [checked]="polling()"
+        (change)="togglePolling()"
+        matTooltip="Автообновление каждые 8 секунд"
+      >
+        Автообновление
+      </mat-slide-toggle>
+
+      <button mat-stroked-button (click)="refresh()" [disabled]="loading()">
+        <mat-icon>refresh</mat-icon>
+        Обновить
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="loading() && pending().length === 0" class="state state--loading">
+    <mat-progress-spinner mode="indeterminate" diameter="48"></mat-progress-spinner>
+    <span>Загрузка сценариев…</span>
+  </div>
+
+  <div *ngIf="error() && pending().length === 0" class="state state--error">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ error() }}</span>
+    <button mat-stroked-button (click)="refresh()">Повторить</button>
+  </div>
+
+  <div
+    *ngIf="!loading() && !error() && pending().length === 0"
+    class="state state--empty"
+  >
+    <mat-icon>task_alt</mat-icon>
+    <h3>Нет сценариев на утверждении</h3>
+    <p>Когда агент предложит изменения, они появятся здесь.</p>
+  </div>
+
+  <div *ngIf="error() && pending().length" class="banner banner--error">
+    <mat-icon inline>error_outline</mat-icon>
+    <span>{{ error() }}</span>
+    <button mat-button (click)="refresh()">Повторить</button>
+  </div>
+
+  <div class="hitl__list" *ngIf="pending().length">
+    <mat-card
+  *ngFor="let p of pending(); trackBy: trackByRequestId"
+  appearance="outlined"
+  class="approval"
+  [class.approval--busy]="isBusy(p)"
+>
+  <mat-card-header>
+    <mat-card-title class="approval__title">
+      {{ p.intent ?? p.summary ?? 'Сценарий на утверждении' }}
+    </mat-card-title>
+    <mat-card-subtitle class="approval__subtitle">
+      <code>{{ p.id }}</code>
+    </mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <mat-chip-set class="approval__chips">
+      <mat-chip *ngIf="p.priority" [highlighted]="true">
+        <mat-icon inline>flag</mat-icon>
+        {{ p.priority }}
+      </mat-chip>
+
+      <mat-chip *ngIf="p.commands_count">
+        <mat-icon inline>terminal</mat-icon>
+        {{ p.commands_count }} команд
+      </mat-chip>
+
+      <mat-chip *ngIf="p.project_id">
+        <mat-icon inline>folder</mat-icon>
+        project: {{ p.project_id }}
+      </mat-chip>
+
+      <mat-chip *ngIf="p.platform">
+        <mat-icon inline>lan</mat-icon>
+        {{ p.platform }}
+      </mat-chip>
+
+      <mat-chip *ngIf="p.created_at">
+        <mat-icon inline>schedule</mat-icon>
+        {{ p.created_at | date: 'short' }}
+      </mat-chip>
+
+      <mat-chip *ngIf="p.expires_in" [highlighted]="true" color="warn">
+        <mat-icon inline>hourglass_bottom</mat-icon>
+        {{ p.expires_in }}
+      </mat-chip>
+
+      <mat-chip
+        *ngIf="p.validation_passed === false"
+        [highlighted]="true"
+        color="warn"
+      >
+        <mat-icon inline>warning</mat-icon>
+        validation failed
+      </mat-chip>
+
+      <mat-chip *ngIf="p.has_issues" [highlighted]="true" color="warn">
+        <mat-icon inline>bug_report</mat-icon>
+        has issues
+      </mat-chip>
+    </mat-chip-set>
+  </mat-card-content>
+
+  <mat-card-actions align="end">
+    <button mat-button (click)="openDetails(p)" [disabled]="isBusy(p)">
+      <mat-icon>visibility</mat-icon>
+      Детали
+    </button>
+    <button
+      mat-stroked-button
+      color="warn"
+      (click)="askReject(p)"
+      [disabled]="isBusy(p)"
+    >
+      <mat-icon>block</mat-icon>
+      Отклонить
+    </button>
+    <button
+      mat-flat-button
+      color="primary"
+      (click)="askApprove(p)"
+      [disabled]="isBusy(p)"
+    >
+      <mat-icon>check_circle</mat-icon>
+      Одобрить
+    </button>
+  </mat-card-actions>
+</mat-card>
+  </div>
+</div>

@@ -1,0 +1,241 @@
+<h2 mat-dialog-title class="title">
+  <mat-icon inline>fact_check</mat-icon>
+  Сценарий на утверждении
+</h2>
+
+<mat-dialog-content class="detail">
+  <div *ngIf="loading()" class="loading-inline">
+    <mat-progress-spinner mode="indeterminate" diameter="20"></mat-progress-spinner>
+    <span>Загрузка деталей…</span>
+  </div>
+
+  <div *ngIf="loadError()" class="banner banner--error">
+    <mat-icon inline>error_outline</mat-icon>
+    <span>Не удалось загрузить статус: {{ loadError() }}</span>
+    <button mat-button (click)="loadStatus()">Повторить</button>
+  </div>
+
+  <div class="status-header">
+    <mat-chip-set>
+      <mat-chip [highlighted]="true" [color]="statusColor(effectiveStatus())">
+        <mat-icon inline>{{ statusIcon(effectiveStatus()) }}</mat-icon>
+        {{ effectiveStatus() }}
+      </mat-chip>
+
+      <mat-chip
+        *ngIf="isCoroutineStatus(statusResponse()?.status)"
+        matTooltip="Поле status на бэкенде содержит отладочный вывод корутины. Используется request.status."
+      >
+        <mat-icon inline>warning</mat-icon>
+        status fallback
+      </mat-chip>
+
+      <mat-chip *ngIf="priority()" [highlighted]="true">
+        <mat-icon inline>flag</mat-icon>
+        {{ priority() }}
+      </mat-chip>
+
+      <mat-chip *ngIf="projectId()">
+        <mat-icon inline>folder</mat-icon>
+        {{ projectId() }}
+      </mat-chip>
+
+      <mat-chip *ngIf="data.expires_in" color="warn" highlighted>
+        <mat-icon inline>hourglass_bottom</mat-icon>
+        {{ data.expires_in }}
+      </mat-chip>
+
+      <mat-chip
+        *ngIf="data.validation_passed === false"
+        color="warn"
+        highlighted
+      >
+        <mat-icon inline>warning</mat-icon>
+        validation failed
+      </mat-chip>
+    </mat-chip-set>
+
+    <div class="request-id">
+      request_id: <code>{{ data.id }}</code>
+    </div>
+  </div>
+
+  <section
+    *ngIf="createdAt() || expiresAt() || approvedAt() || rejectedAt()"
+    class="block"
+  >
+    <div class="label">Хронология</div>
+    <div class="timeline">
+      <div *ngIf="createdAt()" class="timeline__row">
+        <span class="timeline__key">Создан</span>
+        <span class="timeline__val">{{ createdAt() | date: 'medium' }}</span>
+      </div>
+      <div *ngIf="expiresAt()" class="timeline__row">
+        <span class="timeline__key">Истекает</span>
+        <span class="timeline__val">{{ expiresAt() | date: 'medium' }}</span>
+      </div>
+      <div *ngIf="approvedAt()" class="timeline__row">
+        <span class="timeline__key">Одобрен</span>
+        <span class="timeline__val">
+          {{ approvedAt() | date: 'medium' }}
+          <span *ngIf="approvedBy()" class="timeline__by">
+            · {{ approvedBy() }}
+          </span>
+        </span>
+      </div>
+      <div *ngIf="rejectedAt()" class="timeline__row">
+        <span class="timeline__key">Отклонён</span>
+        <span class="timeline__val">{{ rejectedAt() | date: 'medium' }}</span>
+      </div>
+    </div>
+  </section>
+
+  <section *ngIf="intent()" class="block">
+    <div class="label">Намерение</div>
+    <pre class="text">{{ intent() }}</pre>
+  </section>
+
+  <section *ngIf="reason()" class="block">
+    <div class="label">Причина</div>
+    <pre class="text">{{ reason() }}</pre>
+  </section>
+
+  <section *ngIf="validation()" class="block">
+    <div class="label">
+      Результат валидации
+      <mat-icon
+        inline
+        class="status-icon"
+        [class.status-icon--ok]="validation()!.passed"
+        [class.status-icon--bad]="!validation()!.passed"
+        [matTooltip]="validation()!.passed ? 'passed' : 'failed'"
+      >
+        {{ validation()!.passed ? 'check_circle' : 'cancel' }}
+      </mat-icon>
+      <span *ngIf="validation()!.duration_ms != null" class="duration">
+        ({{ formatDuration(validation()!.duration_ms) }})
+      </span>
+    </div>
+
+    <mat-chip-set *ngIf="validation()!.summary" class="summary-chips">
+      <mat-chip>info: {{ validation()!.summary!.info ?? 0 }}</mat-chip>
+      <mat-chip
+        [highlighted]="(validation()!.summary!.warning ?? 0) > 0"
+        [color]="(validation()!.summary!.warning ?? 0) > 0 ? 'accent' : undefined"
+      >
+        warning: {{ validation()!.summary!.warning ?? 0 }}
+      </mat-chip>
+      <mat-chip
+        [highlighted]="(validation()!.summary!.error ?? 0) > 0"
+        [color]="(validation()!.summary!.error ?? 0) > 0 ? 'warn' : undefined"
+      >
+        error: {{ validation()!.summary!.error ?? 0 }}
+      </mat-chip>
+      <mat-chip
+        [highlighted]="(validation()!.summary!.critical ?? 0) > 0"
+        [color]="(validation()!.summary!.critical ?? 0) > 0 ? 'warn' : undefined"
+      >
+        critical: {{ validation()!.summary!.critical ?? 0 }}
+      </mat-chip>
+    </mat-chip-set>
+
+    <table
+      *ngIf="validation()!.issues?.length"
+      mat-table
+      [dataSource]="validation()!.issues!"
+      class="mat-elevation-z1 issues"
+    >
+      <ng-container matColumnDef="severity">
+        <th mat-header-cell *matHeaderCellDef>Severity</th>
+        <td mat-cell *matCellDef="let i">
+          <mat-chip
+            [highlighted]="true"
+            [color]="severityColor(i.severity)"
+          >
+            {{ i.severity }}
+          </mat-chip>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="device">
+        <th mat-header-cell *matHeaderCellDef>Устройство</th>
+        <td mat-cell *matCellDef="let i">{{ i.device || '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="message">
+        <th mat-header-cell *matHeaderCellDef>Сообщение</th>
+        <td mat-cell *matCellDef="let i">
+          <div class="issue-message">{{ i.message }}</div>
+          <div *ngIf="i.suggestion" class="issue-suggestion">
+            <mat-icon inline>lightbulb</mat-icon>
+            {{ i.suggestion }}
+          </div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="rule_name">
+        <th mat-header-cell *matHeaderCellDef>Правило</th>
+        <td mat-cell *matCellDef="let i">
+          <code *ngIf="i.rule_name">{{ i.rule_name }}</code>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="validationColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: validationColumns"></tr>
+    </table>
+
+    <p *ngIf="!validation()!.issues?.length" class="muted">
+      Замечаний нет.
+    </p>
+  </section>
+
+  <section *ngIf="commands().length" class="block">
+    <div class="label">Команды ({{ commands().length }})</div>
+    <div
+      class="command"
+      *ngFor="let c of commands(); let i = index"
+    >
+      <div class="command__header">
+        <span class="command__index">#{{ i + 1 }}</span>
+        <code class="command__tool">{{ c.tool || '—' }}</code>
+      </div>
+      <pre class="json">{{ parseArgs(c.arguments) }}</pre>
+    </div>
+  </section>
+
+  <section *ngIf="!commands().length && data.commands_count" class="block">
+    <div class="label">Команды</div>
+    <p class="muted">
+      Предложено {{ data.commands_count }} команд. Полный список появится
+      после загрузки деталей.
+    </p>
+  </section>
+
+  <section *ngIf="metadataEntries().length" class="block">
+    <div class="label">Метаданные</div>
+    <div class="metadata">
+      <div class="metadata__row" *ngFor="let entry of metadataEntries()">
+        <span class="metadata__key">{{ entry[0] }}</span>
+        <span class="metadata__val">{{ stringify(entry[1]) }}</span>
+      </div>
+    </div>
+  </section>
+
+  <mat-expansion-panel *ngIf="hasExtras()" class="block">
+    <mat-expansion-panel-header>
+      <mat-panel-title>Дополнительные поля</mat-panel-title>
+    </mat-expansion-panel-header>
+    <pre class="json">{{ extras() | json }}</pre>
+  </mat-expansion-panel>
+
+  <mat-expansion-panel class="block">
+    <mat-expansion-panel-header>
+      <mat-panel-title>Сырой ответ</mat-panel-title>
+    </mat-expansion-panel-header>
+    <pre class="json">{{ (statusResponse() ?? data) | json }}</pre>
+  </mat-expansion-panel>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Закрыть</button>
+</mat-dialog-actions>

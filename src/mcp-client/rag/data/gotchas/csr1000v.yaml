@@ -1,0 +1,26 @@
+category: gotcha
+platform: cisco-csr1000v
+documents:
+  - id: gotcha-csr-wildcard-in-networks
+    content: |
+      ЛОВУШКА: в `configure_ospf.networks[].mask` — WILDCARD, не subnet.
+
+      НЕПРАВИЛЬНО: {"ip": "10.0.0.0", "mask": "255.255.255.0", "area": "0"}
+        → tool вернёт ошибку валидации (mask не contiguous inverse)
+
+      ПРАВИЛЬНО: {"ip": "10.0.0.0", "mask": "0.0.0.255", "area": "0"}
+    metadata:
+      platform: cisco-csr1000v
+      category: gotcha
+      severity: high
+      tags: [ospf, wildcard, validation]
+
+  - id: gotcha-csr-interface-name
+    content: |
+      Имя интерфейса на CSR1000V: БЕЗ слэша, CamelCase.
+        GigabitEthernet1, GigabitEthernet2, Loopback0, Tunnel0.
+    metadata:
+      platform: cisco-csr1000v
+      category: gotcha
+      severity: medium
+      tags: [interface, naming]

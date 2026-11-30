@@ -1,17 +1,19 @@
 import json
 from typing import Dict, List, Any, Optional, Literal
 from loguru import logger
-from pydantic import BaseModel, Field
 
-from mcp_client import MCPClient, MCPClientError, create_mcp_client
+from mcp_client import create_mcp_client
 from llm.llm_factory import LLMClient, create_llm_client
-from rag import RAGManager, RAGContext
+from rag import RAGManager
 from validator.validator_service import ValidationService
 from hitl.manager import HITLManager
-from hitl.models import ApprovalStatus, ApprovalPriority
 from agents import AgentOrchestrator
-from models import (
-    ValidationResult, CommandGenerationResult
+from tools.tool_registry import build_default_registry
+from inventory import create_inventory_provider
+import time
+from uuid import uuid4
+from history import (
+    get_history_repository, SessionRecord, EventRecord,
 )
 
 
@@ -108,7 +110,8 @@ class NetworkAgent:
             llm_client=self.llm_client,
             rag_manager=self.rag_manager,
             hitl_manager=self.hitl_manager,
-            validation_service=self.validation_service if self.validation_enabled else None
+            validation_service=self.validation_service if self.validation_enabled else None,
+            tool_registry=build_default_registry()
         )
         
         await self.orchestrator.initialize()
@@ -133,96 +136,128 @@ class NetworkAgent:
         return self
 
     
-    async def process_intent(self, intent_text: str, project_id: Optional[str] = None) -> Dict[str, Any]:
+    async def process_intent(
+        self, intent_text: str, platform: str, project_id: Optional[str] = None
+    ) -> Dict[str, Any]:
         if not self._initialized:
             await self.initialize()
-        
+
         pid = project_id or self.project_id
         if not pid:
             raise ValueError("Project ID не указан")
-        
+        if not platform:
+            raise ValueError("Platform не указана")
+
+        session_id = uuid4()
+        history = get_history_repository()
+        started_ts = time.time()
+
+        if history:
+            try:
+                await history.create_session(SessionRecord(
+                    session_id=session_id,
+                    platform=platform,
+                    project_id=pid,
+                    intent_text=intent_text,
+                    metadata={"source": "api"},
+                ))
+                history.record_event_async(EventRecord(
+                    session_id=session_id,
+                    event_type="intent_received",
+                    payload={"intent": intent_text, "platform": platform},
+                ))
+            except Exception as e:
+                logger.warning("Failed to create session in DB: {}", e)
+                history = None
+
         try:
-            # Сбор контекста сети через MCP.
-            inventory = await self._get_inventory(pid)
-            nodes = inventory.get("nodes", []) if isinstance(inventory, dict) else []
-            
-            logger.info(f"Inventory retrieved: {len(nodes)} devices detected")
+            inventory = await self._get_inventory(pid, platform)
+            nodes = inventory.get("nodes", [])
+            logger.info(
+                "Inventory [{}]: {} devices (source={}, warning={})",
+                platform, len(nodes),
+                inventory.get("source", "unknown"),
+                inventory.get("warning") or "—",
+            )
             for node in nodes[:5]:
-                logger.info(f"   - Node: {node.get('name')} | Status: {node.get('status')}")
-            if len(nodes) > 5:
-                logger.info(f"   ... and more {len(nodes) - 5} devices in topology")
-                
-        except MCPClientError as e:
-            logger.error(f"MCP failure during the inventory collection phase: {e}")
+                logger.info("   - Node: {} | Status: {}", node.get("name"), node.get("status"))
+        except Exception as e:
+            logger.error("Failed to collect inventory for platform '{}': {}", platform, e)
             return {
                 "status": "error",
                 "intent": intent_text,
                 "project_id": pid,
-                "error": f"Ошибка MCP: {str(e)}"
+                "platform": platform,
+                "error": f"Inventory collection failed: {e}",
             }
 
         logger.info("Delegating the task to the multi-agent core...")
-        
         try:
             result = await self.orchestrator.process_intent(
                 intent=intent_text,
                 project_id=pid,
-                inventory=inventory
+                platform=platform,
+                inventory=inventory,
+                session_id=session_id
             )
-            
-            # Извлекаем финальный статус.
-            mas_status = result.get('status', 'unknown')
-            generated_cmds = result.get('commands', [])
-            cmds_count = len(generated_cmds) if isinstance(generated_cmds, list) else 0
-            
-            logger.info(f"   The system completed processing the task with the status: [{mas_status.upper()}]")
-            logger.info(f"   Classified task type: {result.get('action', 'unknown')}")
-            logger.info(f"   Number of AI commands: {cmds_count}")
-            
+
+            duration_ms = int((time.time() - started_ts) * 1000)
+            if history:
+                history.update_session_async(
+                    session_id=session_id,
+                    status=result.get("status", "unknown"),
+                    task_type=result.get("task_type"),
+                    duration_ms=duration_ms,
+                )
+
+
+            react_trace = result.get("react_trace", [])
+            apply_calls = [
+                s for s in react_trace
+                if "apply_config" in s.get("tool", "")
+                or "patch_config" in s.get("tool", "")
+                or "configure" in s.get("tool", "")
+            ]
+            total_cli_commands = sum(
+                len(s.get("arguments", {}).get("commands", []))
+                for s in apply_calls
+            )
+
+            mas_status = result.get("status", "unknown")
+            cmds_count = len(result.get("commands", []) or [])
+            logger.info("   Task completed with status: [{}]", mas_status.upper())
+            logger.info("   Classified task type: {}", result.get("task_type", "unknown"))
+            logger.info("Number of AI CLI commands: {}", total_cli_commands)
+            logger.info("Number of tool calls: {}", len(react_trace))
             return result
-            
         except Exception as e:
-            logger.error(f"Unexpected exception in the pipeline: {e}")
-            import traceback
-            traceback.print_exc()
+            duration_ms = int((time.time() - started_ts) * 1000)
+            if history:
+                history.update_session_async(
+                    session_id=session_id,
+                    status="error",
+                    error_message=str(e),
+                    duration_ms=duration_ms,
+                )
+            logger.exception("Unexpected exception in the pipeline: {}", e)
             return {
                 "status": "error",
                 "intent": intent_text,
                 "project_id": pid,
-                "error": f"Внутренняя ошибка в агенте: {str(e)}"
+                "platform": platform,
+                "error": str(e),
             }
     
     
-    async def _get_inventory(self, project_id: str) -> Dict[str, Any]:
+    async def _get_inventory(self, project_id: str, platform: str) -> Dict[str, Any]:
         """
-        Получение инвентаря через MCP инструмент get_inventory.
+        Платформо-зависимый сбор инвентаря.
+        Возвращает dict в формате {"nodes": [...], "node_count": N, ...},
+        который ожидает SupervisorAgent.
         """
-        logger.info("Inventory request via MCP...")
-        
-        try:
-            result = await self.mcp_client.call_tool("get_inventory", {
-                "projectId": project_id
-            })
-            
-            if "content" in result and isinstance(result["content"], list):
-                for item in result["content"]:
-                    if item.get("type") == "text":
-                        text = item.get("text", "")
-                        try:
-                            parsed = json.loads(text)
-                            logger.info(f"Inventory received: {parsed.get('node_count', 0)} devices")
-                            return parsed
-                        except json.JSONDecodeError:
-                            pass
-            
-            return result
-            
-        except MCPClientError as e:
-            logger.error(f"MCP error retrieving inventory: {e}")
-            return {"nodes": []}
-        except Exception as e:
-            logger.error(f"Error retrieving inventory: {e}")
-            return {"nodes": []}
+        provider = create_inventory_provider(platform, self.config)
+        result = await provider.get_inventory(self.mcp_client, project_id)
+        return result.to_legacy_dict()
 
     
     async def close(self):

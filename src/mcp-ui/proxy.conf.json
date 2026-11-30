@@ -1,0 +1,9 @@
+{
+  "/api": {
+    "target": "http://mcp-client:8000",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "info",
+    "pathRewrite": { "^/api": "" }
+  }
+}

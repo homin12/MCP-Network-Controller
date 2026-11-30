@@ -1,0 +1,44 @@
+category: routing_bgp
+platform: cisco-csr1000v
+documents:
+  - id: configure-bgp-basic
+    content: |
+      Базовая настройка BGP:
+        configure terminal
+        router bgp <LOCAL-AS>
+         bgp router-id <ROUTER-ID>
+         neighbor <NEIGHBOR-IP> remote-as <REMOTE-AS>
+         neighbor <NEIGHBOR-IP> description <описание>
+         network <PREFIX> mask <MASK>     ! анонс сети
+         no auto-summary
+         no synchronization
+        end
+      ВАЖНО:
+        - IBGP требует full-mesh или route reflector / confederation
+        - EBGP по умолчанию TTL=1 (multihop — `neighbor X ebgp-multihop N`)
+      Проверка: `show ip bgp summary` → state=Established.
+    metadata:
+      platform: cisco-csr1000v
+      category: configure
+      feature: bgp
+      tags: [bgp, routing]
+      warning: "На Cisco 3725 образ часто без BGP — проверьте show version"
+
+  - id: verify-bgp
+    content: |
+      Проверка BGP:
+        show ip bgp summary                  ! все neighbors + state
+        show ip bgp                          ! BGP-таблица
+        show ip bgp neighbors <IP>           ! детали по neighbor
+        show ip bgp neighbors <IP> advertised-routes   ! что мы анонсируем
+        show ip bgp neighbors <IP> received-routes     ! что получили (need soft-reconfig)
+      States в summary:
+        - Idle: нет маршрута к neighbor / ACL блокирует TCP 179
+        - Active: пытаемся, нет ответа
+        - Connect, OpenSent, OpenConfirm
+        - Established: OK
+    metadata:
+      platform: cisco-csr1000v
+      category: verify
+      feature: bgp
+      tags: [bgp, verify, states]

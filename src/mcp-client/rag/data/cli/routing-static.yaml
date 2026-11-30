@@ -1,0 +1,33 @@
+category: routing_static
+platform: any
+documents:
+  - id: configure-static-route
+    content: |
+      Настройка статического маршрута:
+        configure terminal
+        ip route <PREFIX> <MASK> <NEXT-HOP>
+        ip route <PREFIX> <MASK> <NEXT-HOP> <DISTANCE>   ! альтернативный путь
+        ip route <PREFIX> <MASK> <NEXT-HOP> name <NAME>  ! с описанием
+        end
+      Administrative distance по умолчанию = 1 (выигрывает у OSPF=110, RIP=120).
+      Для резервного маршрута: `ip route ... 10.0.0.3 200` (AD=200, выше OSPF).
+    metadata:
+      platform: any
+      category: configure
+      feature: static_route
+      tags: [static, routing, ad]
+      example: "ip route 10.50.0.0 255.255.255.0 10.0.0.2"
+
+  - id: remove-static-route
+    content: |
+      Удаление статического маршрута:
+        configure terminal
+        no ip route <PREFIX> <MASK> <NEXT-HOP>
+        end
+      Пример: `no ip route 10.50.0.0 255.255.255.0 10.0.0.2`
+      Для удаления всех статических маршрутов: `no ip route static` (если доступно).
+    metadata:
+      platform: any
+      category: remove
+      feature: static_route
+      tags: [static, routing, remove]

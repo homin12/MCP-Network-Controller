@@ -8,6 +8,11 @@ class DeviceCommand(BaseModel):
     device: str = Field(..., description="Имя устройства (например, R1)")
     cli: str = Field(..., description="Команда CLI для выполнения")
 
+    tool: Optional[str] = Field(None, description="Имя MCP-инструмента (если из ReAct)")
+    arguments: Optional[Dict[str, Any]] = Field(None, description="Аргументы вызова (если из ReAct)")
+
+    model_config = {"extra": "allow"}
+
 
 class CommandResult(BaseModel):
     """Результат выполнения команды."""
@@ -30,6 +35,7 @@ class IntentRequest(BaseModel):
     """Запрос на обработку намерения."""
     text: str = Field(..., description="Текст намерения на естественном языке")
     project_id: Optional[str] = Field(None, description="ID проекта")
+    platform: str = Field(..., description="Платформа: gns3, cisco-restconf, ...")
 
 
 class IntentResult(BaseModel):
@@ -37,6 +43,10 @@ class IntentResult(BaseModel):
     status: str = Field(..., description="Статус: success / error")
     intent: str = Field(..., description="Исходный текст намерения")
     project_id: str = Field(..., description="ID проекта")
+    platform: Optional[str] = Field(None, description="Платформа: gns3, cisco-restconf, ...")
+    task_type: Optional[str] = Field(None, description="Классификация задачи: config, routing, execute_commands, ...")
+    react_trace: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="История шагов ReAct (tool, arguments, result)")
+    result: Optional[Dict[str, Any]] = Field(None, description="Итог выполнения агента (summary, status, steps)")
     message: Optional[str] = Field(None, description="Сообщение для пользователя")
     devices: Optional[List[DeviceInfo]] = Field(None, description="Список устройств (для информационных запросов)")
     commands: Optional[List[DeviceCommand]] = Field(None, description="Сгенерированные команды")
@@ -44,26 +54,6 @@ class IntentResult(BaseModel):
     inventory: Optional[Dict[str, Any]] = Field(None, description="Полный инвентарь")
     is_informational: Optional[bool] = Field(False, description="Является ли ответ информационным")
     error: Optional[str] = Field(None, description="Сообщение об ошибке")
-
-
-class InventoryResponse(BaseModel):
-    """Ответ на запрос инвентаря."""
-    project_id: str
-    node_count: int
-    nodes: List[Dict[str, Any]]
-
-
-class McpToolCallRequest(BaseModel):
-    """Запрос на вызов MCP-инструмента."""
-    tool_name: str
-    arguments: Dict[str, Any]
-
-
-class McpToolCallResponse(BaseModel):
-    """Ответ на вызов MCP-инструмента."""
-    success: bool
-    result: Optional[Dict[str, Any]] = None
-    error: Optional[str] = None
 
 class Document(BaseModel):
     """Базовый документ для RAG."""
@@ -81,16 +71,6 @@ class RAGContext(BaseModel):
     combined_context: str = Field(..., description="Объединённый контекст для промпта")
     confidence: float = Field(..., description="Уверенность в релевантности")
 
-
-class CommandTemplate(BaseModel):
-    """Шаблон команды Cisco IOS."""
-    command: str = Field(..., description="Команда Cisco IOS")
-    description: str = Field(..., description="Описание команды")
-    category: str = Field(..., description="Категория: show, configure, debug")
-    device_type: str = Field(..., description="Тип устройства: router, switch")
-    parameters: List[str] = Field(default_factory=list, description="Параметры команды")
-    example: str = Field("", description="Пример использования")
-    related_commands: List[str] = Field(default_factory=list, description="Связанные команды")
 
 class ValidationSeverity(str, Enum):
     """Уровень серьёзности проблемы."""
@@ -130,24 +110,4 @@ class ValidationResult(BaseModel):
     passed: bool = Field(..., description="Прошла ли валидация")
     timestamp: str = Field(..., description="Время проведения валидации")
     duration_ms: float = Field(..., description="Длительность валидации в мс")
-
-
-class ComplianceCheck(BaseModel):
-    """Проверка соответствия (compliance)."""
-    name: str = Field(..., description="Имя проверки")
-    description: str = Field(..., description="Описание проверки")
-    passed: bool = Field(..., description="Пройдена ли проверка")
-    details: Optional[str] = Field(None, description="Детали проверки")
-
-
-class NetworkSnapshot(BaseModel):
-    """Снимок сети для валидации."""
-    project_id: str = Field(..., description="ID проекта")
-    timestamp: str = Field(..., description="Время создания снимка")
-    device_configs: Dict[str, str] = Field(..., description="Конфигурации устройств")
-    topology: Dict[str, Any] = Field(..., description="Топология сети")
-
-
-class CommandGenerationResult(BaseModel):
-    commands: List[DeviceCommand] = Field(default_factory=list, description="Список сгенерированных CLI команд")
 

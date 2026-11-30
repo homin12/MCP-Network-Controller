@@ -173,7 +173,7 @@ class ValidationService:
         
         # Сеть считается прошедшей тест, если нет критических ошибок и нарушений безопасности.
         passed = summary["critical"] == 0 and summary["error"] == 0
-        logger.warning(f"Прошло ли : {passed}")
+        logger.warning(f"Passed : {passed}")
         return ValidationResult(
             status=ValidationStatus.SUCCESS,
             issues=issues,

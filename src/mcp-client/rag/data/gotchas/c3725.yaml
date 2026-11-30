@@ -1,0 +1,24 @@
+category: gotcha
+platform: cisco-3725
+documents:
+  - id: gotcha-c3725-interface-name
+    content: |
+      Имя интерфейса на Cisco 3725: СО СЛЭШЕМ, slot/port.
+        FastEthernet0/0, FastEthernet0/1, Serial0/0, Loopback0.
+    metadata:
+      platform: cisco-3725
+      category: gotcha
+      severity: critical
+      tags: [interface, naming, critical]
+
+  - id: gotcha-c3725-bgp-may-not-exist
+    content: |
+      BGP на Cisco 3725 доступен только в образе Advanced IP Services.
+      В базовом образе:
+        router bgp 65000
+        % Protocol not in this image
+    metadata:
+      platform: cisco-3725
+      category: gotcha
+      severity: critical
+      tags: [bgp, image, feature-unavailable]

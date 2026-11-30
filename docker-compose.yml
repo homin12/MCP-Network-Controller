@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     container_name: mcp-server
     ports:
-      - "127.0.0.1:5000:5000"
+      - "${MCP_SERVER_PORT:-127.0.0.1:5000:5000}"
     environment:
       - ASPNETCORE_URLS=http://0.0.0
       - ASPNETCORE_HTTP_PORTS=5000
@@ -25,17 +25,39 @@ services:
       dockerfile: Dockerfile
     container_name: mcp-client
     ports:
-      - "127.0.0.1:8000:8000"
+      - "${MCP_CLIENT_PORT:-127.0.0.1:8000:8000}"
     environment:
       - BATFISH_HOST=http://batfish:9996
       - PORT=8000
       - HOST=0.0.0.0
       - CONFIG_PATH=/app/config.yaml
       - OLLAMA_HOST=http://ollama:11434
+      - POSTGRES_DSN=${POSTGRES_DSN:-postgresql://mcp:mcp@postgres:5432/mcp_history}
     volumes:
       - ./src/mcp-client/config.yaml:/app/config.yaml:ro
     networks:
       - mcp-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+  
+  mcp-ui:
+    build:
+      context: ./src/mcp-ui
+      dockerfile: Dockerfile
+    container_name: mcp-ui
+    ports:
+      - "${MCP_UI_PORT:-127.0.0.1:4200:80}"
+    networks:
+      - mcp-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   ollama:
     image: ollama/ollama:0.33.3
@@ -43,8 +65,9 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     environment:
-      - OLLAMA_KEEP_ALIVE=24h
-      - OLLAMA_NUM_PARALLEL=4
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-3h}
+      - OLLAMA_NUM_PARALLEL=${OLLAMA_NUM_PARALLEL:-4}
+      - OLLAMA_CONTEXT_LENGTH=${OLLAMA_CONTEXT_LENGTH:-8192}
     restart: unless-stopped
     deploy:
       resources:
@@ -52,7 +75,8 @@ services:
           devices:
             - driver: nvidia
               count: all
-              capabilities: [gpu]
+              capabilities:
+                - gpu
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 30s
@@ -65,7 +89,7 @@ services:
     image: batfish/allinone:test-2023.12.19.1278
     container_name: batfish
     environment:
-      - BATFISH_LOG_LEVEL=WARN
+      - BATFISH_LOG_LEVEL=${BATFISH_LOG_LEVEL:-WARN}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9996/version"]
@@ -97,7 +121,7 @@ services:
     image: grafana/grafana:11.5.2
     container_name: grafana
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
       - GF_INSTALL_PLUGINS=grafana-piechart-panel
     volumes:
       - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
@@ -144,6 +168,25 @@ services:
     networks:
       - mcp-network
     restart: unless-stopped
+  
+  postgres:
+    image: postgres:16.15-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mcp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mcp}
+      POSTGRES_DB: ${POSTGRES_DB:-mcp_history}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-mcp} -d $${POSTGRES_DB:-mcp_history}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - mcp-network
+    restart: unless-stopped
 
 networks:
   mcp-network:
@@ -155,4 +198,6 @@ volumes:
   loki_data:
   ollama_data:
   batfish_data:
+    driver: local
+  postgres_data:
     driver: local

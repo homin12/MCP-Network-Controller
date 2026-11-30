@@ -1,6 +1,6 @@
 import ollama
 from abc import ABC, abstractmethod
-from typing import Dict, List, Any, Optional, Type
+from typing import Type, Optional, List, Dict, Any, Tuple, Union
 from loguru import logger
 from pydantic import BaseModel, Field
 from rag import RAGManager, RAGContext
@@ -59,21 +59,77 @@ class OllamaClient(LLMClient):
             logger.error(f"Ollama API critical error (generate_response): {e}")
             raise RuntimeError(f"Сбой локальной LLM: {e}")
             
-    async def generate_structured(self, prompt: str, response_model: Type[BaseModel], 
-                                  system_prompt: Optional[str] = None) -> BaseModel:
+
+    async def chat_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> Dict[str, Any]:
+        """
+        Один шаг ReAct: отправляет историю сообщений + список tools,
+        возвращает ответ LLM, который может содержать tool_calls.
+        """
+        try:
+            return await self._client.chat(
+                model=self.model,
+                messages=messages,
+                tools=tools,
+                options={"temperature": temperature},
+            )
+        except Exception as e:
+            raise RuntimeError(f"Ollama chat_with_tools failed: {e}")
+
+    async def generate_structured(
+        self,
+        prompt: str,
+        response_model: Type[BaseModel],
+        system_prompt: Optional[str] = None,
+        mcp_tools: Optional[List[Dict[str, Any]]] = None,
+    ) -> BaseModel:
+        """
+        Метод структурированной генерации.
+
+        Всегда возвращает валидную Pydantic-модель `response_model`.
+        """
+        self.last_tool_call: Optional[Dict[str, Any]] = None
+
         messages = self._build_messages(prompt, system_prompt)
+
         try:
             response = await self._client.chat(
                 model=self.model,
                 messages=messages,
-                format=response_model.model_json_schema(), 
-                options={"temperature": 0.0} 
+                format=response_model.model_json_schema(),
+                options={"temperature": 0.0},
             )
-            raw_content = response["message"]["content"]
+
+            message = response.get("message", {})
+            raw_content = (message.get("content") or "").strip()
+
+            if message.get("tool_calls"):
+                raw_tool = message["tool_calls"][0]
+                self.last_tool_call = {
+                    "name": raw_tool["function"]["name"],
+                    "arguments": raw_tool["function"]["arguments"],
+                }
+                logger.info(
+                    f"The LLM selected an MCP tool: {self.last_tool_call['name']} "
+                    f"(but generate_structured will continue to validate the JSON)"
+                )
+
+            if not raw_content:
+                raise RuntimeError(
+                    f"The LLM returned an empty 'content' when queried with {response_model.__name__}"
+                )
+
             return response_model.model_validate_json(raw_content)
+
         except Exception as e:
             logger.error(f"Ollama Structured Outputs Error ({response_model.__name__}): {e}")
-            raise RuntimeError(f"LLM не смогла построить валидный JSON: {e}")
+            raise RuntimeError(
+                f"LLM не смогла построить валидный JSON ({response_model.__name__}): {e}"
+            )
 
     async def predict_tool_call(self, prompt: str, mcp_tools: List[Dict[str, Any]], 
                                 system_prompt: Optional[str] = None) -> Optional[Dict[str, Any]]:

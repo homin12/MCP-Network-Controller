@@ -1,47 +1,84 @@
-import json
 import os
-from typing import List, Dict, Any
+from pathlib import Path
+from typing import Dict, List, Any, Optional
 from loguru import logger
 import yaml
 
-class DocumentLoader:
-    def __init__(self, data_dir: str = "./rag/data"):
-        self.data_dir = data_dir
-        os.makedirs(data_dir, exist_ok=True)
-    
-    def _load_yaml_file(self, filename: str) -> List[Dict[str, Any]]:
-        """Читает файлы знаний."""
-        file_path = os.path.join(self.data_dir, filename)
-        if not os.path.exists(file_path):
-            logger.warning(f"Base file not found: {file_path}")
-            return []
-        
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                data = yaml.safe_load(f)
-                return data if isinstance(data, list) else []
-        except Exception as e:
-            logger.error(f"Error reading file {filename}: {e}")
-            return []
 
-    def load_cisco_commands(self) -> List[Dict[str, Any]]:
-        """Читает справочник CLI команд."""
-        return self._load_yaml_file("cisco_commands.yaml")
-    
-    def load_rfc_summaries(self) -> List[Dict[str, Any]]:
-        """Читает выжимки из стандартов RFC."""
-        return self._load_yaml_file("rfc_summaries.yaml")
-    
-    def load_best_practices(self) -> List[Dict[str, Any]]:
-        """Читает корпоративные политики и лучшие практики."""
-        return self._load_yaml_file("best_practices.yaml")
-    
-    def load_all_documents(self, project_id: str = None) -> List[Dict[str, Any]]:
-        """Агрегирует все источники данных в единый массив для индексации."""
-        documents = []
-        documents.extend(self.load_cisco_commands())
-        documents.extend(self.load_rfc_summaries())
-        documents.extend(self.load_best_practices())
-        
-        logger.info(f"Loaded {len(documents)} documents from the directory {self.data_dir}")
-        return documents
+class DocumentLoader:
+    """
+    Загружает документы из YAML-файлов в директории rag/data/.
+    """
+
+    KNOWN_DIRS = [
+        "devices",
+        "commands",
+        "procedures",
+        "best-practices",
+        "gotchas",
+    ]
+
+    def __init__(self, data_dir: str = "./rag/data"):
+        self.data_dir = Path(data_dir)
+
+    def load_all_documents(self, project_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        documents: List[Dict[str, Any]] = []
+
+        for subdir in self.KNOWN_DIRS:
+            documents.extend(self._load_from_dir(self.data_dir / subdir))
+
+        seen_ids = set()
+        unique_docs = []
+        for doc in documents:
+            if doc["id"] in seen_ids:
+                logger.warning(f"Duplicate document id: {doc['id']}, skipped")
+                continue
+            seen_ids.add(doc["id"])
+            unique_docs.append(doc)
+
+        logger.info(
+            f"DocumentLoader: {len(unique_docs)} documents loaded"
+            f"from {self.data_dir}"
+        )
+        return unique_docs
+
+    def _load_from_dir(self, dir_path: Path) -> List[Dict[str, Any]]:
+        result: List[Dict[str, Any]] = []
+        if not dir_path.exists():
+            logger.debug(f"Directory not found: {dir_path}")
+            return result
+
+        for yaml_path in sorted(dir_path.glob("*.yaml")):
+            try:
+                with open(yaml_path, "r", encoding="utf-8") as f:
+                    data = yaml.safe_load(f)
+
+                if not data or "documents" not in data:
+                    logger.warning(f"No 'documents' in {yaml_path}")
+                    continue
+
+                default_platform = data.get("platform", "any")
+                for doc in data["documents"]:
+                    if "id" not in doc or "content" not in doc:
+                        logger.warning(
+                            f"Invalid document in {yaml_path}: missing id/content"
+                        )
+                        continue
+
+                    metadata = doc.get("metadata", {}) or {}
+                    metadata.setdefault("platform", default_platform)
+                    metadata.setdefault("source_file", yaml_path.name)
+                    metadata.setdefault("category", data.get("category", "unknown"))
+
+                    result.append({
+                        "id": doc["id"],
+                        "content": doc["content"].strip(),
+                        "metadata": metadata,
+                    })
+
+            except yaml.YAMLError as e:
+                logger.error(f"YAML parse error in {yaml_path}: {e}")
+            except Exception as e:
+                logger.error(f"Failed to load {yaml_path}: {e}")
+
+        return result
